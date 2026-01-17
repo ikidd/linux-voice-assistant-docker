@@ -1,0 +1,37 @@
+services:
+  voice-assistant:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      no_cache: false
+    container_name: linux-voice-assistant
+    environment:
+      - DEVICE_NAME=camper-desktop
+      # Available wake words:
+      #   alexa, choo_choo_homie, hey_home_assistant, hey_jarvis, hey_luna,
+      #   hey_mycroft, okay_computer, okay_nabu
+      # OpenWakeWord models (in openWakeWord/ subdirectory):
+      #   alexa_v0.1, hey_jarvis_v0.1, hey_mycroft_v0.1, hey_rhasspy_v0.1, ok_nabu_v0.1
+      - WAKE_MODEL=hey_mycroft
+      - AUDIO_INPUT_DEVICE=
+      - AUDIO_OUTPUT_DEVICE=
+      - DEBUG=
+      # Connect to host's PulseAudio server
+      - PULSE_SERVER=unix:/run/user/1000/pulse/native
+      # User/group ID for file ownership
+      - PUID=1000
+      - PGID=1000
+    volumes:
+      # Persistent data directories (using named volumes for proper permissions)
+      - voice-assistant-local:/app/local
+      - voice-assistant-data:/app/data
+      # PulseAudio socket from host - allows container to use host's audio
+      - /run/user/1000/pulse/native:/run/user/1000/pulse/native
+    # Use host networking for consistent MAC address identification
+    # With host networking, the container uses the host's network stack directly
+    network_mode: host
+    restart: unless-stopped
+
+volumes:
+  voice-assistant-local:
+  voice-assistant-data:
