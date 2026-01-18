@@ -5,6 +5,9 @@ on:
     # Run daily at 2 AM UTC
     - cron: '0 2 * * *'
   workflow_dispatch: # Allow manual triggering
+  push:
+    branches:
+      - main
 
 env:
   UPSTREAM_REPO: OHF-Voice/linux-voice-assistant
@@ -22,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure Git credentials (optional, for private repos or rate limits)
-        if: secrets.GIT_CREDENTIALS != ''
+        if: ${{ secrets.GIT_CREDENTIALS != '' }}
         run: |
           mkdir -p ~/.git
           echo "${{ secrets.GIT_CREDENTIALS }}" > ~/.git-credentials
@@ -88,7 +91,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure Git credentials (optional, for private repos or rate limits)
-        if: secrets.GIT_CREDENTIALS != ''
+        if: ${{ secrets.GIT_CREDENTIALS != '' }}
         run: |
           mkdir -p ~/.git
           echo "${{ secrets.GIT_CREDENTIALS }}" > ~/.git-credentials
