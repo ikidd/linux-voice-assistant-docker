@@ -42,3 +42,45 @@ sudo usermod -aG audio $USER
 ```bash
 docker-compose down
 ```
+
+## GitHub Actions
+
+This repository includes a GitHub Actions workflow that automatically builds and pushes Docker images when the upstream repository (`OHF-Voice/linux-voice-assistant`) has changes.
+
+### Setup
+
+1. **Configure Git Credentials Secret**:
+   - Go to your repository's Settings → Secrets and variables → Actions
+   - Click "New repository secret"
+   - Name: `GIT_CREDENTIALS`
+   - Value: Your Git credentials in the format:
+     ```
+     https://username:token@github.com
+     ```
+     For a GitHub Personal Access Token (PAT), use:
+     ```
+     https://YOUR_USERNAME:YOUR_PAT@github.com
+     ```
+   - Click "Add secret"
+
+2. **Workflow Behavior**:
+   - The workflow runs daily at 2 AM UTC (configurable in `.github/workflows/docker-build.yml`)
+   - It checks the upstream repository for new commits
+   - If changes are detected, it builds and pushes the Docker image to GitHub Container Registry (ghcr.io)
+   - Images are tagged with:
+     - `latest` (for the default branch)
+     - `upstream-<SHA>` (with the upstream commit SHA)
+     - Branch name and commit SHA tags
+
+3. **Manual Trigger**:
+   - You can manually trigger the workflow from the Actions tab → "Build Docker Image" → "Run workflow"
+
+### Using the Built Image
+
+After the workflow runs, you can pull the image from GitHub Container Registry:
+
+```bash
+docker pull ghcr.io/YOUR_USERNAME/linux-voice-assistant-docker:latest
+```
+
+Replace `YOUR_USERNAME` with your GitHub username or organization name.

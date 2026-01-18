@@ -1,0 +1,133 @@
+name: Build Docker Image
+
+on:
+  schedule:
+    # Run daily at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch: # Allow manual triggering
+
+env:
+  UPSTREAM_REPO: OHF-Voice/linux-voice-assistant
+  UPSTREAM_BRANCH: main
+  IMAGE_NAME: linux-voice-assistant-docker
+
+jobs:
+  check-upstream:
+    runs-on: ubuntu-latest
+    outputs:
+      has-changes: ${{ steps.check.outputs.has-changes }}
+      upstream-sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Git credentials (optional, for private repos or rate limits)
+        if: secrets.GIT_CREDENTIALS != ''
+        run: |
+          mkdir -p ~/.git
+          echo "${{ secrets.GIT_CREDENTIALS }}" > ~/.git-credentials
+          chmod 600 ~/.git-credentials
+          git config --global credential.helper store
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+
+      - name: Get upstream latest commit SHA
+        id: upstream
+        run: |
+          # Public repos don't need credentials, but they help avoid rate limits
+          UPSTREAM_SHA=$(git ls-remote https://github.com/${{ env.UPSTREAM_REPO }}.git ${{ env.UPSTREAM_BRANCH }} | cut -f1)
+          echo "sha=$UPSTREAM_SHA" >> $GITHUB_OUTPUT
+          echo "Upstream SHA: $UPSTREAM_SHA"
+
+      - name: Restore last known upstream SHA
+        uses: actions/cache@v4
+        id: cache-sha
+        with:
+          path: .upstream-sha
+          key: upstream-sha-${{ env.UPSTREAM_REPO }}-${{ env.UPSTREAM_BRANCH }}
+
+      - name: Check for changes
+        id: check
+        run: |
+          LAST_SHA=""
+          if [ -f .upstream-sha ]; then
+            LAST_SHA=$(cat .upstream-sha)
+          fi
+          
+          CURRENT_SHA="${{ steps.upstream.outputs.sha }}"
+          
+          if [ "$LAST_SHA" != "$CURRENT_SHA" ] && [ -n "$CURRENT_SHA" ]; then
+            echo "has-changes=true" >> $GITHUB_OUTPUT
+            echo "sha=$CURRENT_SHA" >> $GITHUB_OUTPUT
+            echo "Changes detected! Last SHA: ${LAST_SHA:-none}, Current SHA: $CURRENT_SHA"
+          else
+            echo "has-changes=false" >> $GITHUB_OUTPUT
+            echo "sha=$CURRENT_SHA" >> $GITHUB_OUTPUT
+            echo "No changes detected. SHA: $CURRENT_SHA"
+          fi
+
+      - name: Save current upstream SHA to cache
+        run: |
+          echo "${{ steps.check.outputs.sha }}" > .upstream-sha
+
+      - name: Cache upstream SHA
+        uses: actions/cache@v4
+        with:
+          path: .upstream-sha
+          key: upstream-sha-${{ env.UPSTREAM_REPO }}-${{ env.UPSTREAM_BRANCH }}
+
+  build-and-push:
+    needs: check-upstream
+    if: needs.check-upstream.outputs.has-changes == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Git credentials (optional, for private repos or rate limits)
+        if: secrets.GIT_CREDENTIALS != ''
+        run: |
+          mkdir -p ~/.git
+          echo "${{ secrets.GIT_CREDENTIALS }}" > ~/.git-credentials
+          chmod 600 ~/.git-credentials
+          git config --global credential.helper store
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix={{branch}}-
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=upstream-${{ needs.check-upstream.outputs.upstream-sha }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            UPSTREAM_SHA=${{ needs.check-upstream.outputs.upstream-sha }}
+
+
