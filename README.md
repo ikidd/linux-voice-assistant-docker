@@ -58,6 +58,54 @@ Test that PulseAudio is accessible:
 pactl info
 ```
 
+## Home Assistant Integration
+
+This voice assistant connects to Home Assistant using the [ESPHome integration](https://www.home-assistant.io/integrations/esphome/).
+
+### Prerequisites
+
+1. **Home Assistant** with the **Assist** pipeline configured
+2. A **speech-to-text** provider (e.g., Whisper, Faster Whisper)
+3. A **text-to-speech** provider (e.g., Piper)
+4. Optionally, a **conversation agent** (e.g., OpenAI, local LLM)
+
+### Setup Steps
+
+1. **Start the Voice Assistant Container**:
+   ```bash
+   docker compose up -d
+   ```
+   The container uses host networking and will automatically be discovered by Home Assistant via mDNS.
+
+2. **Add the Device in Home Assistant**:
+   - Go to **Settings** → **Devices & Services**
+   - The voice assistant should appear as a discovered ESPHome device
+   - Click **Configure** to add it
+
+3. **Assign to an Assist Pipeline**:
+   - Go to **Settings** → **Voice Assistants**
+   - Create or edit a pipeline
+   - The voice assistant will use this pipeline for voice commands
+
+### Verifying Connection
+
+Check the container logs to confirm connection:
+```bash
+docker compose logs -f
+```
+
+You should see:
+```
+INFO:__main__:Server started (host=0.0.0.0, port=6053)
+INFO:linux_voice_assistant.satellite:Connected to Home Assistant
+```
+
+### Troubleshooting
+
+- **Device not discovered**: Ensure `network_mode: host` is set in docker-compose.yml
+- **Connection issues**: Check that port 6053 is not blocked by a firewall
+- **Wake word not responding**: Verify the `WAKE_MODEL` is correctly set and audio input is working
+
 ## Stopping
 
 ```bash

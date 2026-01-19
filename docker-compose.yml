@@ -1,9 +1,6 @@
 services:
   voice-assistant:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      no_cache: false
+    image: ghcr.io/ikidd/linux-voice-assistant-docker:latest
     container_name: linux-voice-assistant
     environment:
       - DEVICE_NAME=camper-desktop
