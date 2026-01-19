@@ -18,6 +18,7 @@ services:
       - DEBUG=
       # Connect to host's PulseAudio server
       - PULSE_SERVER=unix:/run/user/1000/pulse/native
+      - XDG_RUNTIME_DIR=/run/user/1000
       # User/group ID for file ownership
       - PUID=1000
       - PGID=1000
@@ -25,8 +26,11 @@ services:
       # Persistent data directories (using named volumes for proper permissions)
       - voice-assistant-local:/app/local
       - voice-assistant-data:/app/data
-      # PulseAudio socket from host - allows container to use host's audio
-      - /run/user/1000/pulse/native:/run/user/1000/pulse/native
+      # Mount entire XDG_RUNTIME_DIR for PulseAudio/PipeWire access
+      - /run/user/1000:/run/user/1000
+    # Disable SELinux labeling to allow access to host's XDG_RUNTIME_DIR
+    security_opt:
+      - label:disable
     # Use host networking for consistent MAC address identification
     # With host networking, the container uses the host's network stack directly
     network_mode: host
